@@ -16,21 +16,38 @@ router.post('/bank-email', async (req, res) => {
       return res.status(401).json({ message: 'Invalid webhook secret' });
     }
 
-    const { senderEmail, authResults, subject, body } = req.body;
+    const {
+      source,
+      senderEmail,
+      authResults,
+      subject,
+      body,
+      emailSubject,
+      emailBody,
+    } = req.body;
 
-    // 1. Trust Check: Official Bank Domain + SPF/DKIM Pass
-    const trustCheck = verifyEmailTrust({ senderEmail, authResults });
-    const parsed = parseBankEmailBody(subject, body);
+    const finalSubject = subject || emailSubject || '';
+    const finalBody = body || emailBody || '';
+
+    // 1. Trust Check: Either verified MacroDroid SMS webhook OR Official Bank Email (SPF/DKIM Pass)
+    let trustCheck;
+    if (source === 'MACRODROID_SMS') {
+      trustCheck = { trusted: true, senderDomain: 'pnb.co.in', channel: 'ANDROID_SMS' };
+    } else {
+      trustCheck = verifyEmailTrust({ senderEmail, authResults });
+    }
+
+    const parsed = parseBankEmailBody(finalSubject, finalBody);
 
     if (!trustCheck.trusted) {
       const log = await AuditLog.create({
         verdict: 'REJECTED_UNTRUSTED',
         reason: trustCheck.reason,
-        senderEmail,
-        authStatus: authResults,
+        senderEmail: senderEmail || 'unknown',
+        authStatus: authResults || 'none',
         extractedAmount: parsed.amount,
         extractedUtr: parsed.utrNumber,
-        rawSubject: subject,
+        rawSubject: finalSubject,
       });
       return res.status(403).json({ status: 'REJECTED_UNTRUSTED', reason: trustCheck.reason, log });
     }
