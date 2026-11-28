@@ -42,6 +42,10 @@ app.use(async (req, res, next) => {
   }
 });
 
+app.get('/', (req, res) => {
+  res.json({ status: 'ok', message: 'Celebrare UPI API Server is live' });
+});
+
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'Celebrare UPI Server is running!' });
 });
